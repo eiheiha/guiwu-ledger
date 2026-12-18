@@ -69,6 +69,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .price{text-align:right;flex:none;padding-top:7px;}
 .price b{font-size:14px;font-weight:600;}
 .price span{font-size:10px;color:var(--muted);display:block;margin-top:4px;}
+.price span.unit{display:inline;font-size:11px;margin-left:1px;}
 .price span.goal{color:var(--peach-dark);margin-top:2px;}
 .bar{height:4px;border-radius:3px;background:#EFEBE4;margin-top:7px;overflow:hidden;}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--peach);}
@@ -225,6 +226,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
+  {
+    "version": "V1.8",
+    "date": "2026-12-18",
+    "notes": [
+      "日均价改为紧贴价格的 2.21/天 写法"
+    ]
+  },
   {
     "version": "V1.7",
     "date": "2026-12-18",
@@ -480,7 +488,7 @@ function itemRow(it){
     '<div class="info"><div class="name">'+esc(it.name)+'</div>'+
     '<div class="meta">'+c.days+' 天</div>'+
     '<div class="total">总花费 '+money(c.total)+'</div></div>'+
-    '<div class="price"><b>'+money(c.daily)+'</b><span>/ 天</span><span class="goal">'+(Number(it.target)>0?'目标 '+money(it.target):'未设目标')+'</span></div>'+
+    '<div class="price"><b>'+money(c.daily)+'</b><span class="unit">/天</span><span class="goal">'+(Number(it.target)>0?'目标 '+money(it.target):'未设目标')+'</span></div>'+
     '<div class="badge '+(it.status==='active'?'on':'off')+'">'+(it.status==='active'?'使用中':'已退役')+'</div></div>';
 }
 function viewHome(){
