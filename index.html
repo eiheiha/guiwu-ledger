@@ -171,6 +171,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .chg-ul{margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:11px;line-height:1.75;}
 .tab.hasnew{position:relative;}
 .tab.hasnew:after{content:'';position:absolute;top:1px;right:9px;width:7px;height:7px;border-radius:50%;background:#E8893A;box-shadow:0 0 0 2px #FFFDFB;}
+.rec-head{cursor:pointer;display:flex;justify-content:space-between;align-items:center;}
+.rec-head .chev{font-size:16px;color:var(--mint-dark);}
+.rec-hint{color:#B7B2AA;font-size:10px;margin-left:5px;font-weight:400;}
+.rec-card{padding:10px 14px;}
+.rec-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);}
+.rec-row .rk{font-size:13px;flex:1;color:#4A4A4A;}
+.rec-row .rv{width:76px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;text-align:right;background:#FFFDFB;color:#4A4A4A;}
+.rec-row .ru{font-size:11px;color:var(--muted);}
+.rec-row .rdel{width:22px;text-align:center;color:#C9BDB2;cursor:pointer;font-size:16px;}
+.rec-add{display:flex;gap:8px;align-items:center;padding:11px 0 3px;border-top:1px dashed var(--line);margin-top:6px;}
+.rec-add input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px;background:#FFFDFB;}
+.rec-add .btn{background:var(--mint);color:#fff;border-radius:8px;padding:7px 12px;font-size:12px;cursor:pointer;flex:none;}
+.rec-note{font-size:10px;color:#B7B2AA;line-height:1.6;margin-top:8px;}
 
 @media (max-width: 520px) {
   body { background: #FFFDF9; }
@@ -208,6 +221,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
+  {
+    "version": "V1.1",
+    "date": "2026-12-18",
+    "notes": [
+      "「我的」页新增可收纳的推荐日均价目录",
+      "填写名称时按关键词自动预填对应品类推荐日均价"
+    ]
+  },
   {
     "version": "V1.0",
     "date": "2026-12-18",
@@ -342,7 +363,25 @@ try{const raw=localStorage.getItem(KEY);items=raw?JSON.parse(raw):seed()}catch(e
 if(!Array.isArray(items))items=seed();
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 
-const state={page:'home',filter:'all',q:'',detailId:null,editingId:null,draft:null,recognition:null,billDraft:null,billDone:null};
+// 推荐日均价：在「我的」目录里配置，按名称关键词预填
+const REC_KEY='guiwu_recommend_v1';
+const REC_DEFAULT={手机:3,平板:3,笔记本:5,耳机:1,手环:0.5};
+let recMap;
+try{const r=JSON.parse(localStorage.getItem(REC_KEY)||'null');recMap=(r&&typeof r==='object'&&!Array.isArray(r))?r:Object.assign({},REC_DEFAULT)}catch(e){recMap=Object.assign({},REC_DEFAULT)}
+function saveRec(){localStorage.setItem(REC_KEY,JSON.stringify(recMap))}
+function recommendFor(name){
+  const s=String(name||'');
+  const keys=Object.keys(recMap).filter(k=>k&&Number(recMap[k])>0&&s.indexOf(k)>=0).sort((a,b)=>b.length-a.length);
+  return keys.length?Number(recMap[keys[0]]):0;
+}
+function applyRecommend(d){
+  if(!d||state.targetTouched)return;
+  const v=recommendFor(d.name);
+  if(v>0){d.target=String(v);state.lastRec=v}
+  else if(state.lastRec&&Number(d.target)===state.lastRec){d.target='';state.lastRec=0}
+}
+
+const state={page:'home',filter:'all',q:'',detailId:null,editingId:null,draft:null,recognition:null,billDraft:null,billDone:null,recOpen:false,targetTouched:false,lastRec:0};
 function calc(it){
   const total=Number(it.price||0)+(it.extras||[]).reduce((s,e)=>s+Number(e.amount||0),0);
   const end=(it.status==='retired'&&it.retire)?it.retire:dayStr(new Date());
@@ -506,13 +545,16 @@ function viewMe(){
   const up=updateInfo;
   const newTip=up&&up.hasNew?'<div class="newver"><span>发现新版本 '+esc(up.latest)+'，刷新即可使用</span><span class="btn" data-act="reload">立即刷新</span></div>':'';
   const chg=HISTORY.map(h=>'<div class="chg-item"><div class="chg-hd"><b>'+esc(h.version)+'</b><span>'+esc(h.date)+'</span></div><ul class="chg-ul">'+h.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div>').join('');
+  const recRows=Object.keys(recMap).map(k=>'<div class="rec-row"><span class="rk">'+esc(k)+'</span><input class="rv" data-rec="'+esc(k)+'" type="number" inputmode="decimal" step="0.01" value="'+esc(recMap[k])+'"><span class="ru">元/天</span><span class="rdel" data-act="delRec" data-k="'+esc(k)+'">×</span></div>').join('');
+  const recSection='<div class="section-t rec-head" data-act="toggleRec"><span>推荐日均价 <span class="rec-hint">按名称自动预填</span></span><span class="chev">'+(state.recOpen?'⌄':'›')+'</span></div>'+
+    (state.recOpen?'<div class="card rec-card">'+recRows+'<div class="rec-add"><input id="recNew" placeholder="新关键词，如 手表"><span class="btn" data-act="addRec">添加</span></div><div class="rec-note">填写物品名称时，名称含上表关键词就会自动填入对应日均价，仍可手动修改。留空或 0 表示不预填。</div></div>':'');
   return '<div class="card"><div class="section-t">归物账本 <span>物品持有成本工具</span></div>'+
     '<div class="kv"><span class="k">记录物品</span><span>'+items.length+' 件</span></div>'+
     '<div class="kv"><span class="k">计算口径</span><span>（买价 + 附加项）÷ 持有天数</span></div>'+
     '<div class="kv"><span class="k">数据存储</span><span>本机浏览器</span></div>'+
     '<div class="kv"><span class="k">当前版本</span><span class="ver-badge">'+APP_VERSION+'</span></div>'+
     '<div class="setbtn" data-act="checkUpdate"><span>检查更新</span><span>'+(up?('线上 '+esc(up.latest)+' · '+(up.hasNew?'有新版本':'已是最新')):'点击检查 ›')+'</span></div>'+
-    newTip+'</div>'+
+    newTip+'</div>'+recSection+
     '<div class="section-t">更新日志</div><div class="card">'+chg+'</div>'+
     '<div class="section-t">查看</div><div class="card"><div class="setbtn" data-act="stats"><span>统计分析</span><span>›</span></div></div>'+
     '<div class="section-t">数据管理</div><div class="card">'+
@@ -544,6 +586,9 @@ function openAdd(id){
   state.editingId=id||null;
   const it=id?items.find(i=>i.id===id):null;
   state.draft=it?{name:it.name,cat:it.cat,price:it.price,date:it.date,target:it.target||'',extras:it.extras.map(e=>({...e})),photo:it.photo}:newDraft();
+  state.targetTouched=!!(it&&Number(it.target)>0);
+  state.lastRec=0;
+  applyRecommend(state.draft);
   state.recognition=null;
   state.page='add';render();
 }
@@ -556,8 +601,20 @@ $('tabbar').addEventListener('click',e=>{
 });
 $('scroll').addEventListener('input',e=>{
   if(e.target.id==='q'){state.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('q');if(q){q.focus();q.setSelectionRange(pos,pos)}return}
+  if(e.target.dataset.rec!==undefined){recMap[e.target.dataset.rec]=Number(e.target.value)||0;saveRec();return}
   if(e.target.dataset.billField){state.billDraft[e.target.dataset.billField]=e.target.value;return}
-  if(e.target.dataset.field){state.draft[e.target.dataset.field]=e.target.value;const box=$('calcBox');if(box)box.innerHTML=calcBox(state.draft);return}
+  if(e.target.dataset.field){
+    const k=e.target.dataset.field;
+    state.draft[k]=e.target.value;
+    if(k==='name'){
+      state.targetTouched=false;
+      applyRecommend(state.draft);
+      const t=document.querySelector('[data-field="target"]');
+      if(t)t.value=state.draft.target||'';
+    }
+    if(k==='target')state.targetTouched=true;
+    const box=$('calcBox');if(box)box.innerHTML=calcBox(state.draft);return;
+  }
   if(e.target.dataset.extra!==undefined){state.draft.extras[Number(e.target.dataset.extra)][e.target.dataset.k]=e.target.value;const box=$('calcBox');if(box)box.innerHTML=calcBox(state.draft)}
 });
 $('scroll').addEventListener('click',e=>{
@@ -577,6 +634,7 @@ $('scroll').addEventListener('click',e=>{
     if(b.mode==='new'){
       state.editingId=null;
       state.draft={name:b.name.trim(),cat:'其他',price:Number(b.amount),date:b.date,target:'',extras:[],photo:null};
+      state.targetTouched=false;state.lastRec=0;applyRecommend(state.draft);
       state.recognition=null;state.page='add';render();
     }else{
       const it=items.find(i=>i.id===b.targetId);
@@ -597,6 +655,13 @@ $('scroll').addEventListener('click',e=>{
   else if(a==='cat'){state.draft.cat=el.dataset.v;render()}
   else if(a==='addExtra'){state.draft.extras.push({name:'',amount:''});render()}
   else if(a==='delExtra'){state.draft.extras.splice(Number(el.dataset.i),1);render()}
+  else if(a==='toggleRec'){state.recOpen=!state.recOpen;render()}
+  else if(a==='addRec'){
+    const input=$('recNew');const k=input?input.value.trim():'';
+    if(!k){alert('请输入品类关键词');return}
+    recMap[k]=1;saveRec();render();
+  }
+  else if(a==='delRec'){delete recMap[el.dataset.k];saveRec();render()}
   else if(a==='toggleRaw'){const box=$('rawBox');if(box)box.style.display=box.style.display==='none'?'block':'none'}
   else if(a==='toggleBillRaw'){const box=$('billRawBox');if(box)box.style.display=box.style.display==='none'?'block':'none'}
   else if(a==='checkUpdate'){checkUpdate(true)}
@@ -608,6 +673,7 @@ $('scroll').addEventListener('click',e=>{
     const r=state.recognition;
     state.draft.name=r.name;state.draft.cat=r.cat;state.draft.price=r.price;state.draft.date=r.date;state.draft.target=r.target;
     state.draft.extras=r.extras.map(e=>({name:e.name,amount:String(e.amount)}));
+    state.targetTouched=false;state.lastRec=0;applyRecommend(state.draft);
     state.recognition=null;render();
   }
   else if(a==='save'){
