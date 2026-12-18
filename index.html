@@ -224,6 +224,13 @@ const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
   {
+    "version": "V1.4",
+    "date": "2026-12-18",
+    "notes": [
+      "推荐日均价填为：手机 2 / 笔记本 3 / 平板 1 / 手环 0.4 / 耳机 0.1 元每天"
+    ]
+  },
+  {
     "version": "V1.3",
     "date": "2026-12-18",
     "notes": [
@@ -380,8 +387,8 @@ if(!Array.isArray(items))items=seed();
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 
 // 推荐日均价：在「我的」目录里配置，按名称关键词预填
-const REC_KEY='guiwu_recommend_v1';
-const REC_DEFAULT={手机:3,平板:3,笔记本:5,耳机:1,手环:0.5};
+const REC_KEY='guiwu_recommend_v2';
+const REC_DEFAULT={手机:2,笔记本:3,平板:1,手环:0.4,耳机:0.1};
 let recMap;
 try{const r=JSON.parse(localStorage.getItem(REC_KEY)||'null');recMap=(r&&typeof r==='object'&&!Array.isArray(r))?r:Object.assign({},REC_DEFAULT)}catch(e){recMap=Object.assign({},REC_DEFAULT)}
 function saveRec(){localStorage.setItem(REC_KEY,JSON.stringify(recMap))}
