@@ -224,6 +224,13 @@ const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
   {
+    "version": "V1.5",
+    "date": "2026-12-18",
+    "notes": [
+      "给 10 件物品按品类写入目标日均价（kindle 0.1，手机 2，平板 1，笔记本 3，耳机 0.1，手环 0.4）"
+    ]
+  },
+  {
     "version": "V1.4",
     "date": "2026-12-18",
     "notes": [
@@ -369,16 +376,16 @@ const diffDays=(a,b)=>Math.max(1,Math.round((parseD(b)-parseD(a))/86400000)+1);
 
 function seed(){
   return [
-    {id:1,name:'一加ACE2手机',cat:'数码产品',price:2789,extras:[{name:'手机支架',amount:46},{name:'数据线',amount:10.8},{name:'膜',amount:26.07},{name:'膜',amount:63.28},{name:'懒人支架',amount:35.8},{name:'支架',amount:3.72},{name:'手机壳',amount:19}],date:'2023-04-02',retire:null,status:'active',target:'',photo:null},
-    {id:2,name:'三星平板',cat:'数码产品',price:4169,extras:[{name:'壳',amount:49.37},{name:'膜',amount:51.47},{name:'类纸膜',amount:67.98}],date:'2023-02-07',retire:null,status:'active',target:'',photo:null},
-    {id:3,name:'机械革命笔记本',cat:'数码产品',price:5999,extras:[{name:'鼠标垫',amount:39},{name:'鼠标',amount:109},{name:'支架',amount:31.71}],date:'2023-06-01',retire:null,status:'active',target:'',photo:null},
-    {id:4,name:'kindle',cat:'数码产品',price:538,extras:[{name:'套',amount:53}],date:'2018-07-21',retire:null,status:'active',target:'',photo:null},
-    {id:5,name:'贝恩耳机',cat:'数码产品',price:107.28,extras:[],date:'2025-02-11',retire:null,status:'active',target:'',photo:null},
-    {id:6,name:'竹林鸟耳机',cat:'数码产品',price:67.48,extras:[],date:'2025-01-07',retire:null,status:'active',target:'',photo:null},
-    {id:7,name:'头戴耳机',cat:'数码产品',price:306.77,extras:[],date:'2024-12-10',retire:null,status:'active',target:'',photo:null},
-    {id:8,name:'漫步者funbuds',cat:'数码产品',price:399,extras:[],date:'2021-02-10',retire:'2026-04-18',status:'retired',target:'',photo:null},
-    {id:9,name:'华为手环',cat:'数码产品',price:449,extras:[],date:'2022-02-10',retire:null,status:'active',target:'',photo:null},
-    {id:10,name:'漫步者天籁蓝牙耳机',cat:'数码产品',price:300,extras:[],date:'2026-08-21',retire:null,status:'active',target:'',photo:null}
+    {id:1,name:'一加ACE2手机',cat:'数码产品',price:2789,extras:[{name:'手机支架',amount:46},{name:'数据线',amount:10.8},{name:'膜',amount:26.07},{name:'膜',amount:63.28},{name:'懒人支架',amount:35.8},{name:'支架',amount:3.72},{name:'手机壳',amount:19}],date:'2023-04-02',retire:null,status:'active',target:2,photo:null},
+    {id:2,name:'三星平板',cat:'数码产品',price:4169,extras:[{name:'壳',amount:49.37},{name:'膜',amount:51.47},{name:'类纸膜',amount:67.98}],date:'2023-02-07',retire:null,status:'active',target:1,photo:null},
+    {id:3,name:'机械革命笔记本',cat:'数码产品',price:5999,extras:[{name:'鼠标垫',amount:39},{name:'鼠标',amount:109},{name:'支架',amount:31.71}],date:'2023-06-01',retire:null,status:'active',target:3,photo:null},
+    {id:4,name:'kindle',cat:'数码产品',price:538,extras:[{name:'套',amount:53}],date:'2018-07-21',retire:null,status:'active',target:0.1,photo:null},
+    {id:5,name:'贝恩耳机',cat:'数码产品',price:107.28,extras:[],date:'2025-02-11',retire:null,status:'active',target:0.1,photo:null},
+    {id:6,name:'竹林鸟耳机',cat:'数码产品',price:67.48,extras:[],date:'2025-01-07',retire:null,status:'active',target:0.1,photo:null},
+    {id:7,name:'头戴耳机',cat:'数码产品',price:306.77,extras:[],date:'2024-12-10',retire:null,status:'active',target:0.1,photo:null},
+    {id:8,name:'漫步者funbuds',cat:'数码产品',price:399,extras:[],date:'2021-02-10',retire:'2026-04-18',status:'retired',target:0.1,photo:null},
+    {id:9,name:'华为手环',cat:'数码产品',price:449,extras:[],date:'2022-02-10',retire:null,status:'active',target:0.4,photo:null},
+    {id:10,name:'漫步者天籁蓝牙耳机',cat:'数码产品',price:300,extras:[],date:'2026-08-21',retire:null,status:'active',target:0.1,photo:null}
   ];
 }
 let items;
@@ -403,6 +410,26 @@ function applyRecommend(d){
   if(v>0){d.target=String(v);state.lastRec=v}
   else if(state.lastRec&&Number(d.target)===state.lastRec){d.target='';state.lastRec=0}
 }
+// 一次性给旧数据补目标日均价；用户手填的目标不覆盖
+const FILL_KEY='guiwu_target_fill_v1';
+try{
+  if(!localStorage.getItem(FILL_KEY)){
+    items.forEach(it=>{
+      if(Number(it.target)>0)return;
+      const n=String(it.name||'');
+      let v=0;
+      if(/kindle/i.test(n))v=0.1;
+      else{
+        const k=Object.keys(REC_DEFAULT).filter(x=>n.indexOf(x)>=0).sort((a,b)=>b.length-a.length)[0];
+        if(k)v=Number(REC_DEFAULT[k]);
+        else if(/funbuds|airpods|tws|蓝牙|无线/i.test(n))v=Number(REC_DEFAULT['耳机']);
+      }
+      if(v>0)it.target=v;
+    });
+    save();
+    localStorage.setItem(FILL_KEY,'1');
+  }
+}catch(e){}
 
 const state={page:'home',filter:'all',q:'',detailId:null,editingId:null,draft:null,recognition:null,billDraft:null,billDone:null,recOpen:false,targetTouched:false,lastRec:0};
 function calc(it){
