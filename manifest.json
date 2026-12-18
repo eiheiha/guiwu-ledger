@@ -1,0 +1,19 @@
+{
+  "name": "归物账本 - 物品持有成本",
+  "short_name": "归物账本",
+  "description": "记录买价与附加项，自动算出每件物品每天花多少钱。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFDF9",
+  "theme_color": "#A8CBBB",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
