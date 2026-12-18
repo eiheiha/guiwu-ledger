@@ -224,6 +224,13 @@ const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
   {
+    "version": "V1.3",
+    "date": "2026-12-18",
+    "notes": [
+      "首页条目精简为总花费、每天多少钱、使用状态和持有天数"
+    ]
+  },
+  {
     "version": "V1.2",
     "date": "2026-12-18",
     "notes": [
@@ -416,17 +423,13 @@ function render(){
 }
 
 function itemRow(it){
-  const c=calc(it), tgt=Number(it.target||0);
-  const ratio=tgt>0?Math.min(100,Math.round(c.daily/tgt*100)):100;
-  const ok=tgt>0&&c.daily<=tgt;
-  const ex=it.extras||[], extra=ex.reduce((s,e)=>s+Number(e.amount||0),0);
+  const c=calc(it);
   return '<div class="item" data-act="open" data-id="'+it.id+'">'+
     iconOf(it)+
     '<div class="info"><div class="name">'+esc(it.name)+'</div>'+
-    '<div class="meta">'+esc(it.cat)+' · '+it.date+' 购入 · '+c.days+' 天</div>'+
-    '<div class="total">总花费 '+money(c.total)+'<small>买价 '+money(it.price)+(extra>0?' + 附加'+ex.length+'项 '+money(extra):'')+'</small></div>'+
-    '<div class="bar"><i class="'+(ok?'ok':'')+'" style="width:'+ratio+'%"></i></div></div>'+
-    '<div class="price"><b>'+money(c.daily)+'</b><span>'+(tgt>0?'目标 '+money(tgt):'未设目标')+'</span></div>'+
+    '<div class="meta">'+c.days+' 天</div>'+
+    '<div class="total">总花费 '+money(c.total)+'</div></div>'+
+    '<div class="price"><b>'+money(c.daily)+'</b><span>/ 天</span></div>'+
     '<div class="badge '+(it.status==='active'?'on':'off')+'">'+(it.status==='active'?'使用中':'已退役')+'</div></div>';
 }
 function viewHome(){
