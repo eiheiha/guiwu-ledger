@@ -28,9 +28,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .nav{height:46px;flex:none;display:flex;align-items:center;justify-content:center;position:relative;font-size:15px;font-weight:600;border-bottom:1px solid rgba(237,232,224,.7);}
 .back{position:absolute;left:16px;top:8px;width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--mint-dark);cursor:pointer;}
 .nav-entry{position:absolute;left:16px;top:8px;width:30px;height:30px;border-radius:10px;background:var(--mint-soft);color:var(--mint-dark);display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;}
-.scroll{flex:1;overflow-y:auto;padding:12px 18px 18px;scrollbar-width:none;}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 18px 18px;scrollbar-width:none;}
 .scroll::-webkit-scrollbar{display:none;}
-.tabbar{height:62px;flex:none;border-top:1px solid rgba(237,232,224,.8);display:flex;align-items:center;justify-content:space-around;background:#FFFDFB;padding-bottom:3px;}
+.tabbar{height:62px;flex:none;flex-shrink:0;position:relative;z-index:5;border-top:1px solid rgba(237,232,224,.8);display:flex;align-items:center;justify-content:space-around;background:#FFFDFB;padding-bottom:3px;}
 .tab{font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:5px;width:56px;cursor:pointer;}
 .tab.on{color:var(--mint-dark);}
 .tab .gi{width:18px;height:18px;border-radius:6px;background:#EAE6DF;}
@@ -188,14 +188,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .rec-note{font-size:10px;color:#B7B2AA;line-height:1.6;margin-top:8px;}
 
 @media (max-width: 520px) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { background: #FFFDF9; }
-  .app-wrap { padding: 0; max-width: none; }
+  .app-wrap { padding: 0; max-width: none; height: 100%; overflow: hidden; }
   .hint { display: none; }
   .phone { width: 100%; max-width: none; height: 100vh; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
   .status { display: none; }
-  .nav { height: 52px; }
-  .scroll { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-  .tabbar { height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+  .nav { height: 52px; flex: none; flex-shrink: 0; }
+  .scroll { min-height: 0; flex: 1 1 auto; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .tabbar { flex: none; flex-shrink: 0; height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
 }
 
 </style>
@@ -223,6 +224,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
+  {
+    "version": "V1.6",
+    "date": "2026-12-18",
+    "notes": [
+      "修复手机上底部导航栏被页面滚动带走的问题",
+      "更新日志默认折叠，点开才展开"
+    ]
+  },
   {
     "version": "V1.5",
     "date": "2026-12-18",
@@ -431,7 +440,7 @@ try{
   }
 }catch(e){}
 
-const state={page:'home',filter:'all',q:'',detailId:null,editingId:null,draft:null,recognition:null,billDraft:null,billDone:null,recOpen:false,targetTouched:false,lastRec:0};
+const state={page:'home',filter:'all',q:'',detailId:null,editingId:null,draft:null,recognition:null,billDraft:null,billDone:null,recOpen:false,logOpen:false,targetTouched:false,lastRec:0};
 function calc(it){
   const total=Number(it.price||0)+(it.extras||[]).reduce((s,e)=>s+Number(e.amount||0),0);
   const end=(it.status==='retired'&&it.retire)?it.retire:dayStr(new Date());
@@ -594,6 +603,7 @@ function viewMe(){
   const newTip=up&&up.hasNew?'<div class="newver"><span>发现新版本 '+esc(up.latest)+'，刷新即可使用</span><span class="btn" data-act="reload">立即刷新</span></div>':'';
   const chg=HISTORY.map(h=>'<div class="chg-item"><div class="chg-hd"><b>'+esc(h.version)+'</b><span>'+esc(h.date)+'</span></div><ul class="chg-ul">'+h.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div>').join('');
   const recRows=Object.keys(recMap).map(k=>'<div class="rec-row"><span class="rk">'+esc(k)+'</span><input class="rv" data-rec="'+esc(k)+'" type="number" inputmode="decimal" step="0.01" value="'+esc(recMap[k])+'"><span class="ru">元/天</span><span class="rdel" data-act="delRec" data-k="'+esc(k)+'">×</span></div>').join('');
+  const logSection='<div class="section-t rec-head" data-act="toggleLog"><span>更新日志 <span class="rec-hint">'+HISTORY.length+' 条</span></span><span class="chev">'+(state.logOpen?'⌄':'›')+'</span></div>'+(state.logOpen?'<div class="card">'+chg+'</div>':'');
   const recSection='<div class="section-t rec-head" data-act="toggleRec"><span>推荐日均价 <span class="rec-hint">按名称自动预填</span></span><span class="chev">'+(state.recOpen?'⌄':'›')+'</span></div>'+
     (state.recOpen?'<div class="card rec-card">'+recRows+'<div class="rec-add"><input id="recNew" placeholder="新关键词，如 手表"><span class="btn" data-act="addRec">添加</span></div><div class="rec-note">填写物品名称时，名称含上表关键词就会自动填入对应日均价，仍可手动修改。留空或 0 表示不预填。</div></div>':'');
   return '<div class="card"><div class="section-t">归物账本 <span>物品持有成本工具</span></div>'+
@@ -602,8 +612,7 @@ function viewMe(){
     '<div class="kv"><span class="k">数据存储</span><span>本机浏览器</span></div>'+
     '<div class="kv"><span class="k">当前版本</span><span class="ver-badge">'+APP_VERSION+'</span></div>'+
     '<div class="setbtn" data-act="checkUpdate"><span>检查更新</span><span>'+(up?('线上 '+esc(up.latest)+' · '+(up.hasNew?'有新版本':'已是最新')):'点击检查 ›')+'</span></div>'+
-    newTip+'</div>'+recSection+
-    '<div class="section-t">更新日志</div><div class="card">'+chg+'</div>'+
+    newTip+'</div>'+recSection+logSection+
     '<div class="section-t">查看</div><div class="card"><div class="setbtn" data-act="stats"><span>统计分析</span><span>›</span></div></div>'+
     '<div class="section-t">数据管理</div><div class="card">'+
     '<div class="setbtn" data-act="export"><span>导出数据</span><span>JSON 文件 ›</span></div>'+
@@ -704,6 +713,7 @@ $('scroll').addEventListener('click',e=>{
   else if(a==='addExtra'){state.draft.extras.push({name:'',amount:''});render()}
   else if(a==='delExtra'){state.draft.extras.splice(Number(el.dataset.i),1);render()}
   else if(a==='toggleRec'){state.recOpen=!state.recOpen;render()}
+  else if(a==='toggleLog'){state.logOpen=!state.logOpen;render()}
   else if(a==='addRec'){
     const input=$('recNew');const k=input?input.value.trim():'';
     if(!k){alert('请输入品类关键词');return}
