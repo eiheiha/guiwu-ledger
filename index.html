@@ -64,6 +64,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .info{flex:1;min-width:0;}
 .info .name{font-size:14px;font-weight:600;padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .info .meta{font-size:11px;color:var(--muted);margin-top:5px;}
+.info .total{font-size:11px;color:var(--mint-dark);margin-top:4px;font-weight:600;}
+.info .total small{font-weight:400;color:var(--muted);font-size:10px;margin-left:5px;}
 .price{text-align:right;flex:none;padding-top:7px;}
 .price b{font-size:14px;font-weight:600;}
 .price span{font-size:10px;color:var(--muted);display:block;margin-top:4px;}
@@ -221,6 +223,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 const KEY='guiwen_items_v2';
 // 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
 const HISTORY=[
+  {
+    "version": "V1.2",
+    "date": "2026-12-18",
+    "notes": [
+      "首页每件物品直接显示总花费（买价 + 全部附加项）"
+    ]
+  },
   {
     "version": "V1.1",
     "date": "2026-12-18",
@@ -410,10 +419,12 @@ function itemRow(it){
   const c=calc(it), tgt=Number(it.target||0);
   const ratio=tgt>0?Math.min(100,Math.round(c.daily/tgt*100)):100;
   const ok=tgt>0&&c.daily<=tgt;
+  const ex=it.extras||[], extra=ex.reduce((s,e)=>s+Number(e.amount||0),0);
   return '<div class="item" data-act="open" data-id="'+it.id+'">'+
     iconOf(it)+
     '<div class="info"><div class="name">'+esc(it.name)+'</div>'+
     '<div class="meta">'+esc(it.cat)+' · '+it.date+' 购入 · '+c.days+' 天</div>'+
+    '<div class="total">总花费 '+money(c.total)+'<small>买价 '+money(it.price)+(extra>0?' + 附加'+ex.length+'项 '+money(extra):'')+'</small></div>'+
     '<div class="bar"><i class="'+(ok?'ok':'')+'" style="width:'+ratio+'%"></i></div></div>'+
     '<div class="price"><b>'+money(c.daily)+'</b><span>'+(tgt>0?'目标 '+money(tgt):'未设目标')+'</span></div>'+
     '<div class="badge '+(it.status==='active'?'on':'off')+'">'+(it.status==='active'?'使用中':'已退役')+'</div></div>';

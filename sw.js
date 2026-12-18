@@ -1,4 +1,4 @@
-const CACHE = 'guiwu-gh-v4';
+const CACHE = 'guiwu-gh-v5';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
