@@ -1,4 +1,4 @@
-const CACHE = 'guiwu-gh-v2';
+const CACHE = 'guiwu-gh-v3';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -12,6 +12,8 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  // 更新检查必须实时，version.json 不进缓存
+  if (url.pathname.indexOf('version.json') >= 0) return;
   // 页面导航：优先取网络最新版，失败再回退缓存，保证清单更新可见
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then(function (res) {

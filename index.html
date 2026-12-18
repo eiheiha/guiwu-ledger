@@ -160,6 +160,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 .done p{font-size:12px;color:var(--muted);line-height:1.8;margin:0 0 4px;}
 .done .big{font-size:24px;font-weight:600;color:var(--lav-dark);margin:14px 0;}
 .foot{text-align:center;color:#B7B2AA;font-size:10px;margin-top:18px;line-height:1.7;}
+.ver-badge{font-size:13px;font-weight:600;color:var(--mint-dark);background:rgba(168,203,187,.22);border-radius:8px;padding:3px 9px;}
+.newver{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#FFF3E6;border:1px solid #F4C795;border-radius:12px;padding:10px 11px;font-size:12px;color:#A05A20;margin-top:10px;}
+.newver .btn{background:#E8893A;color:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;flex:none;}
+.chg-item{padding:9px 0;border-bottom:1px solid var(--line);}
+.chg-item:last-child{border-bottom:none;}
+.chg-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;}
+.chg-hd b{color:var(--mint-dark);}
+.chg-hd span{color:#B7B2AA;font-size:10px;}
+.chg-ul{margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:11px;line-height:1.75;}
+.tab.hasnew{position:relative;}
+.tab.hasnew:after{content:'';position:absolute;top:1px;right:9px;width:7px;height:7px;border-radius:50%;background:#E8893A;box-shadow:0 0 0 2px #FFFDFB;}
 
 @media (max-width: 520px) {
   body { background: #FFFDF9; }
@@ -195,6 +206,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","M
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 const KEY='guiwen_items_v2';
+// 版本记录：每次发布只在这里加一条，发布脚本会同步生成 version.json
+const HISTORY=[
+  {
+    "version": "V1.0",
+    "date": "2026-12-18",
+    "notes": [
+      "订单截图记一笔接入真实 OCR，不再随机模拟",
+      "「我的」页新增版本号、更新提醒与更新日志"
+    ]
+  }
+];
+const APP_VERSION=HISTORY[0].version;
+let updateInfo=null;
 const CATS=['数码产品','书籍','家居生活','衣物鞋包','运动户外','其他'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -260,6 +284,41 @@ function parseItemText(text){
   else if(/沙发|桌|椅|杯|收纳|家居|家具/.test(flat))cat='家居生活';
   else if(/鞋|衣|包|外套/.test(flat))cat='衣物鞋包';
   return {name:name,cat:cat,price:String(price||''),date:date,target:'',extras:extras,raw:text};
+}
+// 订单截图解析：抓金额（优先实付/合计/¥）与商品名
+function parseBillText(text){
+  const flat=String(text||'').replace(/\s+/g,' ');
+  const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const noise=/^(订单|支付|交易|时间|日期|数量|单价|小计|运费|优惠|退款|状态|收货|地址|店铺|商家|金额|合计|总计|实付|实付款|订单号|流水号|备注|截图|识别)/;
+  let amount=0;
+  const labelled=flat.match(/(?:实付款|实付|合计|总计|订单金额|支付金额|付款金额|总价|金额)\s*[:：]?\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)/);
+  if(labelled)amount=parseFloat(labelled[1]);
+  if(!amount){
+    const yen=flat.match(/[¥￥]\s*\d+(?:\.\d{1,2})?/g)||[];
+    yen.forEach(x=>{const n=parseFloat(x.replace(/[¥￥\s]/g,''));if(n>amount)amount=n});
+  }
+  if(!amount)lines.forEach(l=>{const n=l.match(/(\d+(?:\.\d{1,2})?)\s*元/);if(n&&parseFloat(n[1])>amount)amount=parseFloat(n[1])});
+  let name='';
+  for(let i=0;i<lines.length;i++){
+    const m=lines[i].match(/(?:商品名称|商品名|品名|名称|商品)\s*[:：]?\s*([^\s\d]{2,24})/);
+    if(m&&m[1].trim()&&!noise.test(m[1].trim())){name=m[1].trim();break}
+  }
+  if(!name)for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    if(l.length<2||l.length>24||noise.test(l)||/[¥￥\d]/.test(l))continue;
+    name=l.replace(/[：:]$/,'');break;
+  }
+  return {name:name||'',amount:amount?amount.toFixed(2):'',raw:String(text||'')};
+}
+// 统一 OCR 入口：线上走 CDN，本地 PWA 走内置资源
+function runOCR(file,onProgress){
+  if(typeof Tesseract==='undefined')return Promise.reject(new Error('识别引擎未加载，请联网后重试'));
+  const local=location.protocol!=='file:'&&!!document.querySelector('script[src="ocr/tesseract.min.js"]');
+  const opts=local
+    ? {langPath:'ocr',workerPath:'ocr/worker.min.js',corePath:'ocr/core',cacheMethod:'none'}
+    : {langPath:'https://tessdata.projectnaptha.com/4.0.0',workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',cacheMethod:'write'};
+  opts.logger=m=>{if(m.status==='recognizing text'&&onProgress)onProgress(Math.round(m.progress*100))};
+  return Tesseract.recognize(file,'chi_sim+eng',opts).then(r=>r.data.text||'');
 }
 const parseD=s=>new Date(s+'T00:00:00');
 const diffDays=(a,b)=>Math.max(1,Math.round((parseD(b)-parseD(a))/86400000)+1);
@@ -391,12 +450,12 @@ function viewDetail(){
     '<div class="bottom-btns"><div class="ghost" data-act="edit">编辑信息</div><div class="mainbtn" data-act="toggle">'+(it.status==='active'?'标记退役':'恢复使用')+'</div></div>'+
     '<div class="bottom-btns"><div class="ghost danger" data-act="del">删除物品</div></div>';
 }
-function newBillDraft(){return {image:null,name:'',amount:'',date:dayStr(new Date()),targetId:null,mode:'attach'}}
+function newBillDraft(){return {image:null,name:'',amount:'',date:dayStr(new Date()),targetId:null,mode:'attach',error:null,ocrDone:false,raw:''}}
 function viewBill(){
   const b=state.billDraft||newBillDraft();
   if(!b.image){
     return '<div class="photo" data-act="billPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="#5C8B78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg><div><div class="t">上传订单截图</div><div class="d">识别金额、商品名、日期</div></div></div>'+
-      '<div class="bill-note">原型阶段用模拟识别演示：上传任意图片即可看到识别结果。正式小程序会接入 OCR 与文本解析，自动读出订单金额和商品名。</div>'+
+      '<div class="bill-note">上传订单截图后自动识别金额和商品名。首次使用需联网加载识别数据（约 10MB），之后会缓存；识别不准可在下方直接修改。</div>'+
       '<div class="card"><div class="section-t">它会做什么</div>'+
       '<div class="kv"><span class="k">第一步</span><span>识别截图里的金额与商品名</span></div>'+
       '<div class="kv"><span class="k">第二步</span><span>列出最近添加的物品让你选归属</span></div>'+
@@ -407,8 +466,12 @@ function viewBill(){
   const old=target?calc(target):null;
   const added=Number(b.amount||0);
   const next=old?(old.total+added)/old.days:0;
-  return '<div class="bill-preview"><img src="'+b.image+'" alt="订单截图"></div>'+
-    '<div class="recognized"><div class="tag">模拟识别</div><div class="txt">请核对下面的信息</div></div>'+
+  let recHtml;
+  if(b.error==='loading')recHtml='<div class="recognized"><div class="tag">识别中</div><div class="txt">正在读取截图文字… <span id="billOcrProgress">0%</span></div></div>';
+  else if(b.error)recHtml='<div class="recognized"><div class="tag">识别失败</div><div class="txt">'+esc(b.error)+'</div></div>';
+  else recHtml='<div class="recognized"><div class="tag">已识别</div><div class="txt">'+money(b.amount)+' · '+(b.name||'商品名未识别，请填写')+'</div></div>'+
+    (b.raw?'<div class="raw-toggle" data-act="toggleBillRaw">查看识别原文</div><div id="billRawBox" class="rawbox" style="display:none">'+esc(b.raw)+'</div>':'');
+  return '<div class="bill-preview"><img src="'+b.image+'" alt="订单截图"></div>'+recHtml+
     '<div class="card"><div class="field"><label>商品名 / 费用名</label><input data-bill-field="name" placeholder="例如 手机壳" value="'+esc(b.name)+'"></div>'+
     '<div class="field"><label>金额</label><input data-bill-field="amount" type="number" inputmode="decimal" placeholder="0.00" value="'+esc(b.amount)+'"></div>'+
     '<div class="field"><label>日期</label><input data-bill-field="date" type="date" value="'+esc(b.date)+'"></div></div>'+
@@ -440,16 +503,41 @@ function viewStats(){
     '<div class="card"><div class="section-t">吞金榜 <span>日均成本最高</span></div>'+rank.map((it,i)=>'<div class="rank"><span class="n">'+(i+1)+'</span><span class="nm">'+esc(it.name)+'</span><span class="v">'+money(calc(it).daily)+'</span></div>').join('')+'</div>';
 }
 function viewMe(){
+  const up=updateInfo;
+  const newTip=up&&up.hasNew?'<div class="newver"><span>发现新版本 '+esc(up.latest)+'，刷新即可使用</span><span class="btn" data-act="reload">立即刷新</span></div>':'';
+  const chg=HISTORY.map(h=>'<div class="chg-item"><div class="chg-hd"><b>'+esc(h.version)+'</b><span>'+esc(h.date)+'</span></div><ul class="chg-ul">'+h.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div>').join('');
   return '<div class="card"><div class="section-t">归物账本 <span>物品持有成本工具</span></div>'+
     '<div class="kv"><span class="k">记录物品</span><span>'+items.length+' 件</span></div>'+
     '<div class="kv"><span class="k">计算口径</span><span>（买价 + 附加项）÷ 持有天数</span></div>'+
-    '<div class="kv"><span class="k">数据存储</span><span>本机浏览器</span></div></div>'+
+    '<div class="kv"><span class="k">数据存储</span><span>本机浏览器</span></div>'+
+    '<div class="kv"><span class="k">当前版本</span><span class="ver-badge">'+APP_VERSION+'</span></div>'+
+    '<div class="setbtn" data-act="checkUpdate"><span>检查更新</span><span>'+(up?('线上 '+esc(up.latest)+' · '+(up.hasNew?'有新版本':'已是最新')):'点击检查 ›')+'</span></div>'+
+    newTip+'</div>'+
+    '<div class="section-t">更新日志</div><div class="card">'+chg+'</div>'+
     '<div class="section-t">查看</div><div class="card"><div class="setbtn" data-act="stats"><span>统计分析</span><span>›</span></div></div>'+
     '<div class="section-t">数据管理</div><div class="card">'+
     '<div class="setbtn" data-act="export"><span>导出数据</span><span>JSON 文件 ›</span></div>'+
     '<div class="setbtn" data-act="reset"><span>恢复示例数据</span><span>›</span></div>'+
     '<div class="setbtn" data-act="clear"><span>清空全部数据</span><span>›</span></div></div>'+
-    '<div class="foot">这是高保真交互原型，数据不会上传。<br>正式小程序可接入微信登录与云存储。</div>';
+    '<div class="foot">数据保存在本机浏览器，不会上传。<br>版本更新会在「我的」页提示。</div>';
+}
+// 检查线上版本：version.json 由发布脚本生成
+function checkUpdate(manual){
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>{
+    if(!r.ok)throw new Error('no version file');
+    return r.json();
+  }).then(d=>{
+    const latest=d.version||APP_VERSION;
+    updateInfo={latest:latest,hasNew:latest!==APP_VERSION};
+    const tab=document.querySelector('.tab[data-go="me"]');
+    if(tab)tab.classList.toggle('hasnew',updateInfo.hasNew);
+    if(state.page==='me')render();
+    if(manual)alert(updateInfo.hasNew?'发现新版本 '+latest+'，点「立即刷新」即可更新':'已是最新版本 '+APP_VERSION);
+  }).catch(()=>{
+    updateInfo={latest:APP_VERSION,hasNew:false};
+    if(state.page==='me')render();
+    if(manual)alert('当前版本 '+APP_VERSION+'（未连接更新服务）');
+  });
 }
 
 function openAdd(id){
@@ -510,6 +598,12 @@ $('scroll').addEventListener('click',e=>{
   else if(a==='addExtra'){state.draft.extras.push({name:'',amount:''});render()}
   else if(a==='delExtra'){state.draft.extras.splice(Number(el.dataset.i),1);render()}
   else if(a==='toggleRaw'){const box=$('rawBox');if(box)box.style.display=box.style.display==='none'?'block':'none'}
+  else if(a==='toggleBillRaw'){const box=$('billRawBox');if(box)box.style.display=box.style.display==='none'?'block':'none'}
+  else if(a==='checkUpdate'){checkUpdate(true)}
+  else if(a==='reload'){
+    if(window.caches)caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).then(()=>location.reload());
+    else location.reload();
+  }
   else if(a==='adopt'){
     const r=state.recognition;
     state.draft.name=r.name;state.draft.cat=r.cat;state.draft.price=r.price;state.draft.date=r.date;state.draft.target=r.target;
@@ -549,16 +643,9 @@ $('photoInput').addEventListener('change',e=>{
   const reader=new FileReader();
   reader.onload=()=>{
     state.draft.photo=reader.result;
-    if(typeof Tesseract==='undefined'){state.recognition={status:'error',msg:'识别引擎未加载，请手动填写'};render();return;}
     state.recognition={status:'loading'};render();
-    Tesseract.recognize(f,'chi_sim+eng',{
-      langPath:'https://tessdata.projectnaptha.com/4.0.0',
-      workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-      corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
-      cacheMethod:'write',
-      logger:m=>{if(m.status==='recognizing text'){const el=$('ocrProgress');if(el)el.textContent=Math.round(m.progress*100)+'%'}}
-    }).then(res=>{
-      const parsed=parseItemText(res.data.text||'');
+    runOCR(f,p=>{const el=$('ocrProgress');if(el)el.textContent=p+'%'}).then(text=>{
+      const parsed=parseItemText(text);
       if(!parsed.price&&!parsed.extras.length)state.recognition={status:'error',msg:'没读出有效字段，请手动填写'};
       else state.recognition=Object.assign({status:'done'},parsed);
       render();
@@ -573,20 +660,24 @@ $('billInput').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   const reader=new FileReader();
   reader.onload=()=>{
-    const pool=[{name:'手机壳',amount:99},{name:'数据线',amount:59},{name:'机械键盘键帽',amount:120},{name:'咖啡豆 500g',amount:88},{name:'书架收纳盒',amount:46}];
-    const g=pool[Math.floor(Math.random()*pool.length)];
-    state.billDraft.image=reader.result;
-    state.billDraft.name=g.name;
-    state.billDraft.amount=String(g.amount);
-    state.billDraft.date=dayStr(new Date());
-    state.billDraft.targetId=null;
-    state.billDraft.mode='attach';
-    render();
+    const b=state.billDraft;
+    b.image=reader.result;b.name='';b.amount='';
+    b.date=dayStr(new Date());b.targetId=null;b.mode='attach';
+    b.error='loading';b.ocrDone=false;b.raw='';render();
+    runOCR(f,p=>{const el=$('billOcrProgress');if(el)el.textContent=p+'%'}).then(text=>{
+      const g=parseBillText(text);
+      b.name=g.name;b.amount=g.amount;b.raw=g.raw;b.ocrDone=true;
+      b.error=g.amount?'':('未读出金额，请手动填写（'+(g.name?'商品名已识别':'商品名也未识别')+'）');
+      render();
+    }).catch(err=>{
+      b.error='识别失败：'+String((err&&err.message)||err).slice(0,50);render();
+    });
   };
   reader.readAsDataURL(f);
   e.target.value='';
 });
 render();
+checkUpdate(false);
 </script>
 <script>
 if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
